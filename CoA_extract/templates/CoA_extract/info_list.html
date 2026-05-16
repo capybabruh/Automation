@@ -1,0 +1,39 @@
+html<!-- CoA_extract/templates/CoA_extract/info_list.html -->
+{% extends "CoA_extract/base.html" %}
+{% block title %}Kết quả trích xuất{% endblock %}
+
+{% block content %}
+
+<h2>Kết quả trích xuất</h2>
+<p>File: <strong>{{ file_name }}</strong> — Tổng số dòng: <strong>{{ so_dong }}</strong></p>
+
+<!-- Bảng kết quả -->
+<table>
+    <thead>
+        <tr>
+            <th>STT</th>
+            <th>Company Name</th>
+            <th>Product Name</th>
+            <th>Lot No.</th>
+            <th>Date Produced</th>
+            <th>Shelf Life</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in data %}
+<tr>
+    <td>{{ forloop.counter }}</td>
+    <td>{{ row.company_name }}</td>
+    <td>{{ row.product_name }}</td>
+    <td>{{ row.lot_no }}</td>
+    <td>{{ row.date_produced }}</td>
+    <td>{{ row.shelf_life }}</td>
+</tr>
+{% endfor %}
+    </tbody>
+</table>
+
+<!-- Nút quay lại -->
+<a href="{% url 'index' %}">Quay lại</a>
+
+{% endblock %}

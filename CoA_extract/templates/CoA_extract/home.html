@@ -1,0 +1,19 @@
+{% extends "CoA_extract/base.html" %}
+
+{% block content %}
+
+<h1>Hệ thống trích xuất CoA</h1>
+
+<!-- Form upload file PDF -->
+<form action="{% url 'ocr' %}" method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="file" name="pdf" accept=".pdf">
+    <button type="submit">Trích xuất</button>
+</form>
+
+<!-- Hiển thị lỗi nếu có -->
+{% if error %}
+    <p style="color:red">{{ error }}</p>
+{% endif %}
+
+{% endblock %}
