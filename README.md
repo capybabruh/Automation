@@ -53,7 +53,7 @@ Ví dụ:
 Import vào database:
 
 ```powershell
-python manage.py import_materials --file "D:\LuckyProject\Automation\pif_raw_materials_final.xlsx"
+python manage.py import_materials --file "your_path\pif_raw_materials_final.xlsx"
 ```
 
 Lưu ý: command `import_materials` hiện đọc 3 cột đầu tiên. Cột `Chức năng` chưa được lưu vì model `RawMaterial` chưa có field tương ứng.
