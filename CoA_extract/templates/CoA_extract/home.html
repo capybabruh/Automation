@@ -1,19 +1,99 @@
 {% extends "CoA_extract/base.html" %}
 
+{% block title %}Hệ thống trích xuất OCR{% endblock %}
+
 {% block content %}
+<div style="max-width: 760px; margin: 0 auto; padding-top: 2rem;">
+    <div style="text-align: center; margin-bottom: 2rem;">
+        <h1 class="page-title">Trích xuất dữ liệu OCR</h1>
+        <p class="page-subtitle">
+            Upload từng cặp CoA + Biên bản để thêm từng dòng vào file Excel đang kiểm tra.
+        </p>
+    </div>
 
-<h1>Hệ thống trích xuất CoA</h1>
+    {% if error %}
+    <div class="alert alert-danger">
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
 
-<!-- Form upload file PDF -->
-<form action="{% url 'ocr' %}" method="POST" enctype="multipart/form-data">
-    {% csrf_token %}
-    <input type="file" name="pdf" accept=".pdf">
-    <button type="submit">Trích xuất</button>
-</form>
+    {% if pending_rows %}
+    <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+            <div>
+                <strong>File Excel tạm đang có {{ pending_rows }} dòng.</strong>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Upload thêm cặp mới để bổ sung dòng tiếp theo, hoặc mở bảng để kiểm tra trước khi xuất.</div>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="{% url 'ocr' %}" class="btn btn-outline">Xem bảng</a>
+                <form action="{% url 'clear_ocr_data' %}" method="POST">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Tạo file mới</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
-<!-- Hiển thị lỗi nếu có -->
-{% if error %}
-    <p style="color:red">{{ error }}</p>
-{% endif %}
+    <div class="card">
+        <form action="{% url 'ocr' %}" method="POST" enctype="multipart/form-data" onsubmit="showLoader()">
+            {% csrf_token %}
 
+            <div class="input-group">
+                <label>Tài liệu CoA</label>
+                <div class="file-upload-wrapper">
+                    <div class="file-upload-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    </div>
+                    <span class="file-name-text" id="coa-file-label" style="color: var(--text-muted);">Chọn file CoA (.pdf)</span>
+                    <input type="file" name="pdf_coa" accept=".pdf" multiple required onchange="updateFileLabel(this, 'coa-file-label')">
+                </div>
+            </div>
+
+            <div class="input-group" style="margin-top: 1.5rem;">
+                <label>Biên bản</label>
+                <div class="file-upload-wrapper">
+                    <div class="file-upload-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
+                    </div>
+                    <span class="file-name-text" id="sales-file-label" style="color: var(--text-muted);">Chọn file Biên bản (.pdf)</span>
+                    <input type="file" name="pdf_sales" accept=".pdf" multiple required onchange="updateFileLabel(this, 'sales-file-label')">
+                </div>
+            </div>
+
+            <label style="display: flex; align-items: center; gap: 0.65rem; color: var(--text-muted); margin-top: 1.25rem; font-size: 0.92rem;">
+                <input type="checkbox" name="use_ai_matching" style="width: 16px; height: 16px;">
+                Bật AI matching khi DB không khớp nội bộ
+            </label>
+
+            <div style="margin-top: 1.5rem; padding: 1rem; border-radius: 8px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2);">
+                <p style="margin: 0; color: #93C5FD; font-size: 0.9rem;">
+                    Số file CoA và Biên bản phải bằng nhau. CoA thứ 1 ghép với Biên bản thứ 1 để tạo 1 dòng; lần upload sau sẽ append vào cùng file tạm.
+                </p>
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1rem;">
+                    Thêm dòng vào bảng kiểm tra
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function updateFileLabel(input, labelId) {
+    const label = document.getElementById(labelId);
+    if (input.files.length === 0) {
+        label.textContent = 'Chưa chọn file nào';
+        label.style.color = 'var(--text-muted)';
+    } else if (input.files.length === 1) {
+        label.textContent = input.files[0].name;
+        label.style.color = '#34D399';
+    } else {
+        label.textContent = `Đã chọn ${input.files.length} file`;
+        label.style.color = '#34D399';
+    }
+}
+</script>
 {% endblock %}

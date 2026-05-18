@@ -1,0 +1,44 @@
+{% extends "CoA_extract/base.html" %}
+{% block title %}Lịch sử Batch{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Lịch sử trích xuất</h1>
+<p class="page-subtitle" style="margin-bottom: 2rem;">Danh sách các lần trích xuất gần đây</p>
+
+<div class="card" style="padding: 0; overflow: hidden;">
+    <div class="table-container" style="border: none; border-radius: 0;">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Tên Batch</th>
+                    <th>Thời gian</th>
+                    <th>Số file</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for batch in batches %}
+                <tr>
+                    <td style="color: var(--text-muted);">{{ batch.id }}</td>
+                    <td style="font-weight: 500;">{{ batch.name }}</td>
+                    <td>{{ batch.created_at|date:"d/m/Y H:i" }}</td>
+                    <td>{{ batch.total_files }}</td>
+                    <td>
+                        <span class="badge" style="background: rgba(52, 211, 153, 0.1); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.2);">
+                            {{ batch.status }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                        Chưa có batch nào.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
