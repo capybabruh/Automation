@@ -13,13 +13,15 @@ env_file = str(BASE_DIR / ".env")
 if Path(env_file).exists():
     environ.Env.read_env(env_file)
 
-API_KEY = env("MISTRAL_API_KEY")
+API_KEY = env("MISTRAL_API_KEY", default="")
 COLUMNS = [
     'company_name', 'product_name', 'lot_no', 'date_produced', 'shelf_life',
     'quantity', 'pack_quantity', 'density', 'ratio', 'specific_gravity'
 ]
 
 def run_ocr_and_extract(pdf_bytes: bytes) -> list[dict]:
+    if not API_KEY:
+        raise ValueError("MISTRAL_API_KEY is not set")
     client = Mistral(api_key=API_KEY)
     pdf_base64 = base64.b64encode(pdf_bytes).decode('utf-8')
 
