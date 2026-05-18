@@ -1,3 +1,104 @@
-from django.test import TestCase
+from unittest.mock import patch
 
-# Create your tests here.
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import RawMaterial
+from .views import SESSION_OCR_DATA_KEY
+
+
+class PairUploadFlowTests(TestCase):
+    def setUp(self):
+        RawMaterial.objects.create(
+            ma_hc="HC001",
+            ten_nguyen_lieu="Citric Acid",
+            ten_ke_toan="Citric Acid KT",
+        )
+
+    def _pdf(self, name):
+        return SimpleUploadedFile(name, b"%PDF-1.4 synthetic test", content_type="application/pdf")
+
+    @patch("CoA_extract.views.run_ocr_and_extract")
+    def test_pair_upload_appends_rows_in_session(self, mock_ocr):
+        mock_ocr.side_effect = [
+            [{"product_name": "Citric Acid", "lot_no": "L001", "date_produced": "01/01/2026", "shelf_life": "2 years"}],
+            [{"quantity": "25", "pack_quantity": "1"}],
+            [{"product_name": "Citric Acid", "lot_no": "L002", "date_produced": "02/01/2026", "shelf_life": "2 years"}],
+            [{"quantity": "50", "pack_quantity": "2"}],
+        ]
+
+        response_1 = self.client.post(
+            reverse("ocr"),
+            {"pdf_coa": self._pdf("coa-1.pdf"), "pdf_sales": self._pdf("bb-1.pdf")},
+        )
+        self.assertEqual(response_1.status_code, 200)
+        self.assertEqual(len(self.client.session[SESSION_OCR_DATA_KEY]), 1)
+        self.assertEqual(self.client.session[SESSION_OCR_DATA_KEY][0]["ma_hc"], "HC001")
+
+        response_2 = self.client.post(
+            reverse("ocr"),
+            {"pdf_coa": self._pdf("coa-2.pdf"), "pdf_sales": self._pdf("bb-2.pdf")},
+        )
+        self.assertEqual(response_2.status_code, 200)
+        self.assertEqual(len(self.client.session[SESSION_OCR_DATA_KEY]), 2)
+        self.assertEqual(self.client.session[SESSION_OCR_DATA_KEY][1]["lot_no"], "L002")
+
+    def test_export_post_applies_review_values_before_xlsx(self):
+        session = self.client.session
+        session[SESSION_OCR_DATA_KEY] = [
+            {
+                "source_doc": "Đã ghép CoA & BB",
+                "product_name": "Citric Acid",
+                "lot_no": "OLD",
+                "date_produced": "01/01/2026",
+                "shelf_life": "2 years",
+            }
+        ]
+        session.save()
+
+        response = self.client.post(
+            reverse("export_excel"),
+            {
+                "rows-0-source_doc": "Đã ghép CoA & BB",
+                "rows-0-product_name": "Citric Acid",
+                "rows-0-lot_no": "REVIEWED",
+                "rows-0-date_produced": "01/01/2026",
+                "rows-0-shelf_life": "2 years",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            response["Content-Type"],
+        )
+        self.assertEqual(self.client.session[SESSION_OCR_DATA_KEY][0]["lot_no"], "REVIEWED")
+
+    def test_review_fills_accounting_name_from_manual_ma_hc(self):
+        session = self.client.session
+        session[SESSION_OCR_DATA_KEY] = [
+            {
+                "source_doc": "Đã ghép CoA & BB",
+                "product_name": "OCR name not matching DB",
+                "ma_hc": "",
+                "ten_ke_toan": "",
+                "date_produced": "01/01/2026",
+                "shelf_life": "2 years",
+            }
+        ]
+        session.save()
+
+        response = self.client.post(
+            reverse("review_ocr_data"),
+            {
+                "rows-0-source_doc": "Đã ghép CoA & BB",
+                "rows-0-product_name": "OCR name not matching DB",
+                "rows-0-ma_hc": "HC001",
+                "rows-0-date_produced": "01/01/2026",
+                "rows-0-shelf_life": "2 years",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session[SESSION_OCR_DATA_KEY][0]["ten_ke_toan"], "Citric Acid KT")

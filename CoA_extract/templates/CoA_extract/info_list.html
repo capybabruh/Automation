@@ -1,39 +1,153 @@
-html<!-- CoA_extract/templates/CoA_extract/info_list.html -->
 {% extends "CoA_extract/base.html" %}
-{% block title %}Kết quả trích xuất{% endblock %}
+{% block title %}Kết quả trích xuất OCR{% endblock %}
 
 {% block content %}
+<style>
+    .review-input {
+        width: 100%;
+        min-width: 120px;
+        padding: 0.45rem 0.55rem;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.8);
+        color: var(--text-primary);
+        font-size: 0.85rem;
+    }
+    .review-input.compact { min-width: 86px; }
+    .review-input.wide { min-width: 220px; }
+    .table-actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+</style>
 
-<h2>Kết quả trích xuất</h2>
-<p>File: <strong>{{ file_name }}</strong> — Tổng số dòng: <strong>{{ so_dong }}</strong></p>
+<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <h1 class="page-title">Bảng kiểm tra trước khi xuất</h1>
+        <p class="page-subtitle" style="margin-bottom: 0;">
+            {% if file_name %}File vừa upload: <strong style="color: white;">{{ file_name }}</strong> &nbsp;|&nbsp;{% endif %}
+            Tổng số dòng: <strong style="color: var(--accent);">{{ so_dong }}</strong>
+        </p>
+    </div>
 
-<!-- Bảng kết quả -->
-<table>
-    <thead>
-        <tr>
-            <th>STT</th>
-            <th>Company Name</th>
-            <th>Product Name</th>
-            <th>Lot No.</th>
-            <th>Date Produced</th>
-            <th>Shelf Life</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for row in data %}
-<tr>
-    <td>{{ forloop.counter }}</td>
-    <td>{{ row.company_name }}</td>
-    <td>{{ row.product_name }}</td>
-    <td>{{ row.lot_no }}</td>
-    <td>{{ row.date_produced }}</td>
-    <td>{{ row.shelf_life }}</td>
-</tr>
-{% endfor %}
-    </tbody>
-</table>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="{% url 'index' %}" class="btn btn-outline">Upload thêm cặp</a>
+        {% if data %}
+        <form action="{% url 'clear_ocr_data' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline">Tạo file mới</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
 
-<!-- Nút quay lại -->
-<a href="{% url 'index' %}">Quay lại</a>
+{% if message %}
+<div class="alert" style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); color: #86EFAC;">
+    <span>{{ message }}</span>
+</div>
+{% endif %}
 
+{% if warnings %}
+<div class="alert alert-danger" style="margin-bottom: 1.5rem;">
+    <div>
+        <strong>Cảnh báo:</strong>
+        <ul style="margin: 0.5rem 0 0 1rem; padding: 0;">
+            {% for w in warnings %}
+            <li>{{ w }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+{% if data %}
+<form method="POST" action="{% url 'review_ocr_data' %}">
+    {% csrf_token %}
+    <div class="card" style="padding: 0; overflow: hidden;">
+        <div class="table-container" style="border: none; border-radius: 0; box-shadow: none;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>STT</th>
+                        <th>Nguồn</th>
+                        <th>Match</th>
+                        <th>Mã HC</th>
+                        <th>Tên HC</th>
+                        <th>Tên KT</th>
+                        <th>Số lô</th>
+                        <th>Số lượng</th>
+                        <th>Số pack</th>
+                        <th>Ngày SX</th>
+                        <th>HSD</th>
+                        <th>HSD còn lại</th>
+                        <th>Công ty</th>
+                        <th>Tỉ trọng</th>
+                        <th>Tỉ lệ</th>
+                        <th>TL riêng</th>
+                        <th>Hình dạng</th>
+                        <th>HĐ/Biên bản</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr>
+                        <td style="color: var(--text-muted);">{{ forloop.counter }}</td>
+                        <td>
+                            <input type="hidden" name="rows-{{ forloop.counter0 }}-source_doc" value="{{ row.source_doc|default:'' }}">
+                            <span class="badge" style="background: rgba(139, 92, 246, 0.1); color: #A78BFA; border: 1px solid rgba(139, 92, 246, 0.2);">
+                                {{ row.source_doc|default:"Đã ghép" }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if row.match_confidence == "unmatched" %}
+                            <span class="badge" style="background: rgba(239, 68, 68, 0.1); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.2);">unmatched</span>
+                            {% else %}
+                            <span class="badge" style="background: rgba(52, 211, 153, 0.1); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.2);">{{ row.match_confidence|default:"-" }}</span>
+                            {% endif %}
+                        </td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-ma_hc" value="{{ row.ma_hc|default:'' }}"></td>
+                        <td><input class="review-input wide" name="rows-{{ forloop.counter0 }}-product_name" value="{{ row.product_name|default:'' }}"></td>
+                        <td><input class="review-input wide" name="rows-{{ forloop.counter0 }}-ten_ke_toan" value="{{ row.ten_ke_toan|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-lot_no" value="{{ row.lot_no|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-quantity" value="{{ row.quantity|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-pack_quantity" value="{{ row.pack_quantity|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-date_produced" value="{{ row.date_produced|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-shelf_life" value="{{ row.shelf_life|default:'' }}"></td>
+                        <td>
+                            {% if row.shelf_life_status == "valid" %}
+                            <span class="badge" style="background: rgba(52, 211, 153, 0.1); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.3);">{{ row.remaining_text }}</span>
+                            {% elif row.shelf_life_status == "warning" %}
+                            <span class="badge" style="background: rgba(251, 191, 36, 0.1); color: #FBBF24; border: 1px solid rgba(251, 191, 36, 0.3);">{{ row.remaining_text }}</span>
+                            {% elif row.shelf_life_status == "expired" %}
+                            <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.3);">{{ row.remaining_text }}</span>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-size: 0.85rem;">{{ row.remaining_text|default:"Không xác định" }}</span>
+                            {% endif %}
+                        </td>
+                        <td><input class="review-input wide" name="rows-{{ forloop.counter0 }}-company_name" value="{{ row.company_name|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-density" value="{{ row.density|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-ratio" value="{{ row.ratio|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-specific_gravity" value="{{ row.specific_gravity|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-chemical_form" value="{{ row.chemical_form|default:'' }}"></td>
+                        <td><input class="review-input compact" name="rows-{{ forloop.counter0 }}-invoice_no" value="{{ row.invoice_no|default:'' }}"></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="table-actions" style="margin-top: 1rem;">
+        <button type="submit" class="btn btn-outline">Lưu kiểm tra</button>
+        <button type="submit" formaction="{% url 'export_excel' %}" class="btn btn-success">Xuất file Excel (.xlsx)</button>
+    </div>
+</form>
+{% else %}
+<div class="card" style="text-align: center; padding: 3rem;">
+    <p style="color: var(--text-muted); margin-bottom: 1rem;">Chưa có dòng nào trong file Excel tạm.</p>
+    <a href="{% url 'index' %}" class="btn btn-primary">Upload cặp đầu tiên</a>
+</div>
+{% endif %}
 {% endblock %}
