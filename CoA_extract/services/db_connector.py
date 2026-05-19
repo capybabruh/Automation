@@ -33,18 +33,22 @@ def keyword_overlap_score(name_a: str, name_b: str) -> float:
     if not set_a or not set_b:
         return 0.0
     intersection = set_a.intersection(set_b)
-    return len(intersection) / max(len(set_a), len(set_b))
+    union = set_a.union(set_b)
+    return len(intersection) / len(union)
 
 class MaterialLookupService:
     def __init__(self):
         # Tạm thời chưa dùng cache vì Django settings chưa config cache redis
-        pass
+        self._materials_cache = None
 
     def get_all_materials(self):
-        return RawMaterial.objects.all()
+        if self._materials_cache is None:
+            self._materials_cache = list(RawMaterial.objects.all())
+        return self._materials_cache
 
     def lookup(self, ocr_name: str, use_ai: bool = True) -> Optional[MaterialMatch]:
         """5-step matching: Exact → Normalize → Alias → Fuzzy → AI."""
+        ocr_name = (ocr_name or "").strip()
         if not ocr_name:
             return None
 
@@ -61,8 +65,17 @@ class MaterialLookupService:
 
         # 3. Alias match
         alias = MaterialAlias.objects.filter(ocr_name__iexact=ocr_name).first()
+        if not alias:
+            alias = next(
+                (
+                    candidate
+                    for candidate in MaterialAlias.objects.all()
+                    if normalize_name(candidate.ocr_name) == norm_ocr
+                ),
+                None,
+            )
         if alias:
-            mat = RawMaterial.objects.filter(ma_hc=alias.matched_ma_hc).first()
+            mat = RawMaterial.objects.filter(ma_hc__iexact=alias.matched_ma_hc).first()
             if mat:
                 return self._build_match(mat, "alias")
 
@@ -95,7 +108,7 @@ class MaterialLookupService:
 
     def _ai_match(self, ocr_name: str) -> Optional[MaterialMatch]:
         materials = self.get_all_materials()
-        if not materials.exists():
+        if not materials:
             return None
 
         # Build list for prompt
@@ -124,7 +137,7 @@ If no good match, return {{"match": false}}"""
             
             if result.get("match") and result.get("ma_hc") and result.get("confidence_score", 0) >= 0.6:
                 ma_hc = result["ma_hc"]
-                material = RawMaterial.objects.filter(ma_hc=ma_hc).first()
+                material = RawMaterial.objects.filter(ma_hc__iexact=ma_hc).first()
                 if material:
                     # Auto-save alias
                     self.save_alias(ocr_name, ma_hc, material.ten_nguyen_lieu, "ai")
