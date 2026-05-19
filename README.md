@@ -15,6 +15,7 @@
 | Review trước export | Đã có | Bảng editable trong `info_list.html` |
 | Xuất Excel | Đã có | `excel_generator.py` tạo `.xlsx` bằng openpyxl |
 | Lịch sử batch | Đã có | Lưu `BatchJob` và `ExtractionResult` vào SQLite |
+| Bản chạy Windows | Đã có | `dist/MaterialOCR/MaterialOCR.exe` chạy Django local server |
 
 ## Luồng sử dụng
 
@@ -86,7 +87,72 @@ Số hóa đơn/biên bản
 
 Nếu người dùng nhập/sửa `Mã HC` trong bảng review, hệ thống sẽ tra lại `RawMaterial` để tự điền `Tên NL (kế toán)` trước khi export.
 
-## Cài đặt
+## Chạy bản `.exe` trên Windows
+
+Bản đã đóng gói nằm tại:
+
+```text
+dist/MaterialOCR/MaterialOCR.exe
+```
+
+Khi chạy, ứng dụng sẽ mở server local tại:
+
+```text
+http://127.0.0.1:8000/
+```
+
+File cần đặt cạnh `MaterialOCR.exe`:
+
+```text
+.env
+```
+
+Nội dung tối thiểu:
+
+```env
+MISTRAL_API_KEY=your-mistral-api-key
+```
+
+[FACT] `.env` không được đóng gói vào `.exe` và không được commit lên Git.
+
+### Database trong bản `.exe`
+
+- `db_template.sqlite3` là database template đã migrate sẵn và có sẵn 250 nguyên liệu gốc.
+- Lần chạy đầu, nếu chưa có `dist/MaterialOCR/db.sqlite3`, app sẽ tự copy từ `db_template.sqlite3`.
+- App không yêu cầu nhập `MIGRATE` khi chạy `.exe`.
+- `dist/MaterialOCR/db.sqlite3` là runtime database, chứa dữ liệu batch/kết quả phát sinh khi sử dụng và đã được ignore khỏi Git.
+
+Nếu muốn reset dữ liệu runtime của bản `.exe`, tắt app rồi xóa:
+
+```text
+dist/MaterialOCR/db.sqlite3
+```
+
+Lần chạy tiếp theo app sẽ tạo lại database từ template.
+
+## Build lại `.exe`
+
+Yêu cầu:
+
+- Python 3.10+
+- PyInstaller
+- Dependencies trong `requirements.txt`
+
+Build:
+
+```powershell
+pyinstaller MaterialOCR.spec --noconfirm
+```
+
+Output:
+
+```text
+dist/MaterialOCR/MaterialOCR.exe
+```
+
+Các file/thư mục `build/`, `dist/`, `db.sqlite3`, `.env`, `__pycache__/` đã được ignore khỏi Git.
+
+## Cài đặt để phát triển
 
 Yêu cầu:
 
@@ -105,7 +171,7 @@ pip install -r requirements.txt
 Tạo `.env`:
 
 ```powershell
-copy .env.example .env
+New-Item .env -ItemType File
 ```
 
 Điền tối thiểu:
@@ -150,7 +216,9 @@ Hoặc chạy nhanh trên Windows:
 Automation/
 ├── manage.py
 ├── requirements.txt
-├── .env.example
+├── run_app.py
+├── MaterialOCR.spec
+├── db_template.sqlite3
 ├── pif_raw_materials_final.xlsx
 ├── run_server.bat
 ├── processing_app/
@@ -193,6 +261,8 @@ Automation/
 ## Lưu ý vận hành
 
 - `db.sqlite3` là runtime database, đã được ignore trong git.
+- `db_template.sqlite3` là template sạch để bản `.exe` tự tạo database lần đầu.
+- `build/` và `dist/` là artifact đóng gói, đã được ignore trong git.
 - `__pycache__` và bytecode Python đã được ignore ở mọi thư mục con.
 - OCR đang chạy đồng bộ trong request, nên file lớn hoặc nhiều cặp có thể chậm.
 - AI matching là tùy chọn; mặc định hệ thống ưu tiên matching nội bộ để giảm chi phí API.
@@ -200,4 +270,4 @@ Automation/
 
 ## Tech stack
 
-Django 5, SQLite, Mistral AI, openpyxl, pandas, python-dateutil.
+Django 5, SQLite, Mistral AI, openpyxl, python-dateutil, PyInstaller.

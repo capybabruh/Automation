@@ -1,4 +1,5 @@
 from mistralai.client import Mistral
+import os
 import re
 import json
 import base64
@@ -8,7 +9,7 @@ from pathlib import Path
 
 # Load env variables
 env = environ.Env()
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+BASE_DIR = Path(os.environ.get("APP_BASE_DIR", Path(__file__).resolve().parent.parent.parent))
 env_file = str(BASE_DIR / ".env")
 if Path(env_file).exists():
     environ.Env.read_env(env_file)

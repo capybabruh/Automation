@@ -1,9 +1,6 @@
 import io
-from datetime import datetime
-import pandas as pd
 import openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
-from openpyxl.utils.dataframe import dataframe_to_rows
 from django.utils import timezone
 from django.http import FileResponse
 
@@ -32,15 +29,14 @@ def generate_excel(records: list[dict]) -> io.BytesIO:
     """
     Generate an Excel file from a list of output records.
     """
-    df = pd.DataFrame(records, columns=COLUMNS)
-    
     wb = openpyxl.Workbook()
     ws = wb.active
     current_date_str = timezone.now().strftime("%d-%m-%Y")
     ws.title = f"Nhập NL {current_date_str}"
 
-    for r in dataframe_to_rows(df, index=False, header=True):
-        ws.append(r)
+    ws.append(COLUMNS)
+    for record in records:
+        ws.append([record.get(column, "") for column in COLUMNS])
 
     # Styles
     HEADER_FILL = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
