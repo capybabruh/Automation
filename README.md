@@ -15,7 +15,7 @@
 | Review trước export | Đã có | Bảng editable trong `info_list.html` |
 | Xuất Excel | Đã có | `excel_generator.py` tạo `.xlsx` bằng openpyxl |
 | Lịch sử batch | Đã có | Lưu `BatchJob` và `ExtractionResult` vào SQLite |
-| Bản chạy Windows | Đã có | `dist/MaterialOCR/MaterialOCR.exe` chạy Django local server |
+| Bản chạy Windows | Đã có | Đóng gói thành GitHub Release asset cho người dùng Windows |
 
 ## Luồng sử dụng
 
@@ -87,50 +87,60 @@ Số hóa đơn/biên bản
 
 Nếu người dùng nhập/sửa `Mã HC` trong bảng review, hệ thống sẽ tra lại `RawMaterial` để tự điền `Tên NL (kế toán)` trước khi export.
 
-## Chạy bản `.exe` trên Windows
+## Tải và chạy bản Windows từ GitHub Release
 
-Bản đã đóng gói nằm tại:
+Vào tab **Releases** của repository, tải file ZIP bản phát hành, ví dụ:
 
 ```text
-dist/MaterialOCR/MaterialOCR.exe
+MaterialOCR-windows.zip
 ```
 
-Khi chạy, ứng dụng sẽ mở server local tại:
+Giải nén ZIP, sau đó chạy:
+
+```text
+MaterialOCR/MaterialOCR.exe
+```
+
+Khi chạy, ứng dụng mở server local tại:
 
 ```text
 http://127.0.0.1:8000/
 ```
 
-File cần đặt cạnh `MaterialOCR.exe`:
+Tạo file `.env` cùng thư mục với `MaterialOCR.exe`:
 
 ```text
-.env
+MaterialOCR/
+├── MaterialOCR.exe
+├── .env
+└── _internal/
 ```
 
-Nội dung tối thiểu:
+Nội dung `.env` tối thiểu:
 
 ```env
 MISTRAL_API_KEY=your-mistral-api-key
 ```
 
-[FACT] `.env` không được đóng gói vào `.exe` và không được commit lên Git.
+[FACT] `.env` không được đóng gói vào `.exe`, không được đưa lên GitHub Release và không được commit lên Git.
 
 ### Database trong bản `.exe`
 
-- `db_template.sqlite3` là database template đã migrate sẵn và có sẵn 250 nguyên liệu gốc.
-- Lần chạy đầu, nếu chưa có `dist/MaterialOCR/db.sqlite3`, app sẽ tự copy từ `db_template.sqlite3`.
+- `_internal/db_template.sqlite3` là database template đã migrate sẵn và có 250 nguyên liệu gốc.
+- Lần chạy đầu, nếu chưa có `MaterialOCR/db.sqlite3`, app sẽ tự copy từ template.
 - App không yêu cầu nhập `MIGRATE` khi chạy `.exe`.
-- `dist/MaterialOCR/db.sqlite3` là runtime database, chứa dữ liệu batch/kết quả phát sinh khi sử dụng và đã được ignore khỏi Git.
+- `MaterialOCR/db.sqlite3` là runtime database, chứa dữ liệu batch/kết quả phát sinh khi sử dụng.
+- Không đưa `db.sqlite3` vào GitHub Release, vì đó là dữ liệu runtime của máy build/test.
 
 Nếu muốn reset dữ liệu runtime của bản `.exe`, tắt app rồi xóa:
 
 ```text
-dist/MaterialOCR/db.sqlite3
+MaterialOCR/db.sqlite3
 ```
 
 Lần chạy tiếp theo app sẽ tạo lại database từ template.
 
-## Build lại `.exe`
+## Build và tạo GitHub Release asset
 
 Yêu cầu:
 
@@ -148,6 +158,24 @@ Output:
 
 ```text
 dist/MaterialOCR/MaterialOCR.exe
+```
+
+Tạo ZIP để upload lên GitHub Release:
+
+```powershell
+Remove-Item -Force dist\MaterialOCR\db.sqlite3 -ErrorAction SilentlyContinue
+Remove-Item -Force dist\MaterialOCR\.env -ErrorAction SilentlyContinue
+Compress-Archive -Path dist\MaterialOCR -DestinationPath MaterialOCR-windows.zip -Force
+```
+
+Upload `MaterialOCR-windows.zip` vào phần **Assets** của GitHub Release.
+
+Không upload các file sau:
+
+```text
+.env
+dist/MaterialOCR/db.sqlite3
+build/
 ```
 
 Các file/thư mục `build/`, `dist/`, `db.sqlite3`, `.env`, `__pycache__/` đã được ignore khỏi Git.
