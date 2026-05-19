@@ -3,27 +3,80 @@ import os
 import re
 import json
 import base64
+import sys
 
 import environ
 from pathlib import Path
 
-# Load env variables
-env = environ.Env()
-BASE_DIR = Path(os.environ.get("APP_BASE_DIR", Path(__file__).resolve().parent.parent.parent))
-env_file = str(BASE_DIR / ".env")
-if Path(env_file).exists():
-    environ.Env.read_env(env_file)
+ENV_VAR_NAME = "MISTRAL_API_KEY"
+SOURCE_BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-API_KEY = env("MISTRAL_API_KEY", default="")
+
+def _runtime_base_dir() -> Path:
+    """Return the runtime folder that should contain user-managed files."""
+    if os.environ.get("APP_BASE_DIR"):
+        return Path(os.environ["APP_BASE_DIR"]).resolve()
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return SOURCE_BASE_DIR
+
+
+BASE_DIR = _runtime_base_dir()
+
+
+def _candidate_env_files() -> list[Path]:
+    candidates = [
+        BASE_DIR / ".env",
+        Path.cwd() / ".env",
+        SOURCE_BASE_DIR / ".env",
+    ]
+
+    if getattr(sys, "frozen", False):
+        candidates.insert(1, Path(sys.executable).resolve().parent / ".env")
+
+    seen = set()
+    unique_candidates = []
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            unique_candidates.append(resolved)
+    return unique_candidates
+
+
+def _load_env_files() -> list[Path]:
+    for candidate in _candidate_env_files():
+        if candidate.exists():
+            environ.Env.read_env(str(candidate), overwrite=True)
+            return [candidate]
+    return []
+
+
+LOADED_ENV_FILES = _load_env_files()
+env = environ.Env()
+
+
+def get_mistral_api_key() -> str:
+    return env(ENV_VAR_NAME, default="").strip()
+
+
+def get_env_diagnostics() -> str:
+    checked = ", ".join(str(path) for path in _candidate_env_files())
+    loaded = ", ".join(str(path) for path in LOADED_ENV_FILES) or "none"
+    return f"checked=[{checked}], loaded=[{loaded}]"
+
+
+API_KEY = get_mistral_api_key()
 COLUMNS = [
     'company_name', 'product_name', 'lot_no', 'date_produced', 'shelf_life',
     'quantity', 'pack_quantity', 'density', 'ratio', 'specific_gravity'
 ]
 
 def run_ocr_and_extract(pdf_bytes: bytes) -> list[dict]:
-    if not API_KEY:
-        raise ValueError("MISTRAL_API_KEY is not set")
-    client = Mistral(api_key=API_KEY)
+    api_key = get_mistral_api_key()
+    if not api_key:
+        raise ValueError(f"{ENV_VAR_NAME} is not set ({get_env_diagnostics()})")
+    client = Mistral(api_key=api_key)
     pdf_base64 = base64.b64encode(pdf_bytes).decode('utf-8')
 
     ocr_response = client.ocr.process(
