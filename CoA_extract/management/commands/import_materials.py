@@ -1,5 +1,5 @@
-import pandas as pd
 from django.core.management.base import BaseCommand
+from openpyxl import load_workbook
 from CoA_extract.models import RawMaterial
 
 class Command(BaseCommand):
@@ -28,14 +28,14 @@ class Command(BaseCommand):
         try:
             self.stdout.write(f"Đang đọc file: {file_path} ...")
             
-            # Đọc file bằng Pandas
-            df = pd.read_excel(file_path)
+            # Đọc file bằng openpyxl để tránh kéo dependency pandas vào bản .exe
+            workbook = load_workbook(file_path, read_only=True, data_only=True)
+            worksheet = workbook.active
+            rows = worksheet.iter_rows(values_only=True)
+            header = next(rows, None)
             
-            # Xử lý các giá trị rỗng (NaN -> string trống)
-            df = df.fillna('')
-            
-            cols = df.columns
-            if len(cols) < 2:
+            # Xử lý các giá trị rỗng (None -> string trống)
+            if not header or len(header) < 2:
                 self.stderr.write(self.style.ERROR("File Excel phải có ít nhất 2 cột: Mã HC, Tên Nguyên Liệu"))
                 return
                 
@@ -43,10 +43,10 @@ class Command(BaseCommand):
             count_updated = 0
             
             # Giả định: Cột 0: Mã HC, Cột 1: Tên NL, Cột 2 (Nếu có): Tên Kế Toán
-            for index, row in df.iterrows():
-                ma_hc = str(row[cols[0]]).strip()
-                ten_nl = str(row[cols[1]]).strip()
-                ten_ke_toan = str(row[cols[2]]).strip() if len(cols) > 2 else ""
+            for row in rows:
+                ma_hc = "" if row[0] is None else str(row[0]).strip()
+                ten_nl = "" if row[1] is None else str(row[1]).strip()
+                ten_ke_toan = "" if len(row) <= 2 or row[2] is None else str(row[2]).strip()
                 
                 # Bỏ qua nếu dòng bị trống mã
                 if not ma_hc or not ten_nl or ma_hc.lower() == 'nan' or ten_nl.lower() == 'nan':
