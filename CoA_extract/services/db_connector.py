@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from mistralai.client import Mistral
 
 from CoA_extract.models import RawMaterial, MaterialAlias
-from CoA_extract.services.ocr import API_KEY
+from CoA_extract.services.ocr import get_mistral_api_key
 
 @dataclass
 class MaterialMatch:
@@ -110,7 +110,10 @@ Return ONLY a JSON object:
 If no good match, return {{"match": false}}"""
 
         try:
-            client = Mistral(api_key=API_KEY)
+            api_key = get_mistral_api_key()
+            if not api_key:
+                raise ValueError("MISTRAL_API_KEY is not set")
+            client = Mistral(api_key=api_key)
             response = client.chat.complete(
                 model="mistral-large-latest",
                 messages=[{"role": "user", "content": prompt}],
