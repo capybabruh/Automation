@@ -1,4 +1,3 @@
-from mistralai.client import Mistral
 import os
 import re
 import json
@@ -57,7 +56,27 @@ env = environ.Env()
 
 
 def get_mistral_api_key() -> str:
+    try:
+        from CoA_extract.services.api_key_store import get_saved_api_key
+
+        saved_api_key = get_saved_api_key()
+        if saved_api_key:
+            return saved_api_key
+    except Exception:
+        pass
+
     return env(ENV_VAR_NAME, default="").strip()
+
+
+def create_mistral_client(api_key: str):
+    try:
+        from mistralai import Mistral
+
+        return Mistral(api_key=api_key)
+    except ImportError:
+        from mistralai.client import MistralClient
+
+        return MistralClient(api_key=api_key)
 
 
 def get_env_diagnostics() -> str:
@@ -66,7 +85,7 @@ def get_env_diagnostics() -> str:
     return f"checked=[{checked}], loaded=[{loaded}]"
 
 
-API_KEY = get_mistral_api_key()
+API_KEY = ""
 COLUMNS = [
     'company_name', 'product_name', 'lot_no', 'date_produced', 'shelf_life',
     'quantity', 'pack_quantity', 'density', 'ratio', 'specific_gravity'
@@ -76,7 +95,12 @@ def run_ocr_and_extract(pdf_bytes: bytes) -> list[dict]:
     api_key = get_mistral_api_key()
     if not api_key:
         raise ValueError(f"{ENV_VAR_NAME} is not set ({get_env_diagnostics()})")
-    client = Mistral(api_key=api_key)
+    client = create_mistral_client(api_key)
+    if not hasattr(client, "ocr"):
+        raise RuntimeError(
+            "Installed mistralai package does not expose the OCR API. "
+            "Install a mistralai version that supports client.ocr.process()."
+        )
     pdf_base64 = base64.b64encode(pdf_bytes).decode('utf-8')
 
     ocr_response = client.ocr.process(

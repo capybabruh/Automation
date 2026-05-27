@@ -126,11 +126,10 @@ MISTRAL_API_KEY=your-mistral-api-key
 
 ### Database trong bản `.exe`
 
-- `_internal/db_template.sqlite3` là database template đã migrate sẵn và có 250 nguyên liệu gốc.
-- Lần chạy đầu, nếu chưa có `MaterialOCR/db.sqlite3`, app sẽ tự copy từ template.
-- App không yêu cầu nhập `MIGRATE` khi chạy `.exe`.
-- `MaterialOCR/db.sqlite3` là runtime database, chứa dữ liệu batch/kết quả phát sinh khi sử dụng.
-- Không đưa `db.sqlite3` vào GitHub Release, vì đó là dữ liệu runtime của máy build/test.
+- Bản release không ship file `db.sqlite3`, `.env`, log runtime, file Excel mẫu hoặc `_internal/db_template.sqlite3` dạng file rời.
+- Template database sạch được nhúng trong code và chỉ được bung ra thành `MaterialOCR/db.sqlite3` ở máy người dùng trong lần chạy đầu.
+- `MaterialOCR/db.sqlite3` là runtime database của từng máy, chứa API key local, batch/kết quả phát sinh khi sử dụng.
+- Không đưa `MaterialOCR/db.sqlite3` vào GitHub Release, vì đó là dữ liệu runtime của máy build/test hoặc của người dùng.
 
 Nếu muốn reset dữ liệu runtime của bản `.exe`, tắt app rồi xóa:
 
@@ -138,7 +137,7 @@ Nếu muốn reset dữ liệu runtime của bản `.exe`, tắt app rồi xóa:
 MaterialOCR/db.sqlite3
 ```
 
-Lần chạy tiếp theo app sẽ tạo lại database từ template.
+Lần chạy tiếp theo app sẽ tự tạo lại database runtime mới từ template nhúng.
 
 ## Build và tạo GitHub Release asset
 
@@ -148,7 +147,7 @@ Yêu cầu:
 - PyInstaller
 - Dependencies trong `requirements.txt`
 
-Build:
+Build dev:
 
 ```powershell
 pyinstaller MaterialOCR.spec --noconfirm
@@ -160,25 +159,27 @@ Output:
 dist/MaterialOCR/MaterialOCR.exe
 ```
 
-Tạo ZIP để upload lên GitHub Release:
+Tạo ZIP sạch để upload lên GitHub Release:
 
 ```powershell
-Remove-Item -Force dist\MaterialOCR\db.sqlite3 -ErrorAction SilentlyContinue
-Remove-Item -Force dist\MaterialOCR\.env -ErrorAction SilentlyContinue
-Compress-Archive -Path dist\MaterialOCR -DestinationPath MaterialOCR-windows.zip -Force
+.\scripts\build_release.ps1
 ```
 
 Upload `MaterialOCR-windows.zip` vào phần **Assets** của GitHub Release.
 
-Không upload các file sau:
+Script release sẽ tự fail nếu package còn chứa các file sau:
 
 ```text
 .env
-dist/MaterialOCR/db.sqlite3
-build/
+db.sqlite3
+db_template.sqlite3
+pif_raw_materials_final.xlsx
+*.xlsx
+*.log
+logs/
 ```
 
-Các file/thư mục `build/`, `dist/`, `db.sqlite3`, `.env`, `__pycache__/` đã được ignore khỏi Git.
+Các file/thư mục `build/`, `dist/`, `dist_release/`, `db.sqlite3`, `.env`, `MaterialOCR-windows.zip`, `__pycache__/` đã được ignore khỏi Git.
 
 ## Cài đặt để phát triển
 
@@ -289,8 +290,8 @@ Automation/
 ## Lưu ý vận hành
 
 - `db.sqlite3` là runtime database, đã được ignore trong git.
-- `db_template.sqlite3` là template sạch để bản `.exe` tự tạo database lần đầu.
-- `build/` và `dist/` là artifact đóng gói, đã được ignore trong git.
+- `db_template.sqlite3` là template nguồn trong repo; bản release dùng template nhúng và không ship file này dạng rời.
+- `build/`, `dist/` và `dist_release/` là artifact đóng gói, đã được ignore trong git.
 - `__pycache__` và bytecode Python đã được ignore ở mọi thư mục con.
 - OCR đang chạy đồng bộ trong request, nên file lớn hoặc nhiều cặp có thể chậm.
 - AI matching là tùy chọn; mặc định hệ thống ưu tiên matching nội bộ để giảm chi phí API.

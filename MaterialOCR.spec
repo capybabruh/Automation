@@ -58,10 +58,13 @@ all_hiddenimports = [
     'CoA_extract.urls',
     'CoA_extract.admin',
     'CoA_extract.services',
+    'CoA_extract.services.api_key_store',
+    'CoA_extract.services.db_template_blob',
     'CoA_extract.services.ocr',
     'CoA_extract.services.db_connector',
     'CoA_extract.services.excel_generator',
     'CoA_extract.services.shelf_life',
+    'CoA_extract.services.startup',
     'CoA_extract.management',
     'CoA_extract.management.commands',
     'CoA_extract.management.commands.import_materials',
@@ -111,11 +114,6 @@ datas = [
     (os.path.join(project_root, 'CoA_extract', 'management'),
      os.path.join('CoA_extract', 'management')),
 
-    # Master data Excel
-    (os.path.join(project_root, 'pif_raw_materials_final.xlsx'), '.'),
-
-    # Pre-migrated SQLite template copied on first run
-    (os.path.join(project_root, 'db_template.sqlite3'), '.'),
 ]
 
 # Collect Django's own data files (templates, locale, etc.)
@@ -199,8 +197,8 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    console=True,   # True = hiện console window để xem logs
-    disable_windowed_traceback=False,
+    console=False,  # Windowed mode: no cmd window; runtime logs go to logs/MaterialOCR.log
+    disable_windowed_traceback=True,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,

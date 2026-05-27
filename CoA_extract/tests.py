@@ -4,7 +4,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import RawMaterial
+from .models import MaterialAlias, RawMaterial
+from .services.api_key_store import get_api_key_status, get_saved_api_key
+from .services.db_connector import MaterialLookupService, keyword_overlap_score
 from .views import SESSION_OCR_DATA_KEY
 
 
@@ -102,3 +104,60 @@ class PairUploadFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.session[SESSION_OCR_DATA_KEY][0]["ten_ke_toan"], "Citric Acid KT")
+
+
+class MaterialLookupServiceTests(TestCase):
+    def test_fuzzy_score_uses_jaccard_to_reduce_single_token_false_positive(self):
+        self.assertLess(keyword_overlap_score("Citric Acid", "Sulfuric Acid"), 0.4)
+        self.assertLess(keyword_overlap_score("Coconut Oil", "Mineral Oil"), 0.4)
+        self.assertGreaterEqual(keyword_overlap_score("Citric Acid", "Citric Acid Monohydrate"), 0.4)
+
+    def test_fuzzy_does_not_match_when_only_generic_token_overlaps(self):
+        RawMaterial.objects.create(
+            ma_hc="HC001",
+            ten_nguyen_lieu="Citric Acid",
+            ten_ke_toan="Citric Acid KT",
+        )
+
+        match = MaterialLookupService().lookup("Sulfuric Acid", use_ai=False)
+
+        self.assertIsNone(match)
+
+    def test_normalized_alias_matches_ocr_spacing_and_punctuation_variants(self):
+        RawMaterial.objects.create(
+            ma_hc="HC001",
+            ten_nguyen_lieu="Citric Acid",
+            ten_ke_toan="Citric Acid KT",
+        )
+        MaterialAlias.objects.create(
+            ocr_name="Citric Acid Monohydrate",
+            matched_ma_hc="HC001",
+            matched_ten_nl="Citric Acid",
+            confidence="manual",
+        )
+
+        match = MaterialLookupService().lookup(" citric-acid monohydrate ", use_ai=False)
+
+        self.assertIsNotNone(match)
+        self.assertEqual(match.ma_hc, "HC001")
+        self.assertEqual(match.confidence, "alias")
+
+
+class ApiKeySettingsTests(TestCase):
+    def test_save_api_key_stores_masked_local_setting(self):
+        synthetic_api_key = "[SYNTHETIC]_mistral_api_key_123456"
+
+        response = self.client.post(
+            reverse("save_api_key"),
+            {"mistral_api_key": synthetic_api_key},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(get_saved_api_key(), synthetic_api_key)
+        self.assertEqual(
+            get_api_key_status(),
+            {
+                "has_api_key": True,
+                "masked_api_key": "[SYN...3456",
+            },
+        )
