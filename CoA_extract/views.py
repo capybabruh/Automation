@@ -1,4 +1,5 @@
 from django.http import HttpResponse
+from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -9,6 +10,8 @@ from .services.excel_generator import COLUMNS as EXCEL_COLUMNS
 from .services.excel_generator import create_excel_response
 from .services.ocr import run_ocr_and_extract
 from .services.shelf_life import enrich_row_with_shelf_life
+from .services.startup import get_startup_status, import_materials_from_excel
+from .services.api_key_store import get_api_key_status, mask_api_key, save_api_key as persist_api_key
 
 
 SESSION_OCR_DATA_KEY = "ocr_data"
@@ -197,8 +200,43 @@ def index(request):
     context = {
         "name": "Pham Thanh Tung",
         "pending_rows": len(_get_session_rows(request)),
+        "startup_status": get_startup_status(),
+        "api_key_status": get_api_key_status(),
     }
     return render(request, "CoA_extract/home.html", context)
+
+
+@require_POST
+def initialize_materials(request):
+    status = get_startup_status()
+    if not status["needs_material_import"]:
+        messages.info(request, f"Du lieu nguyen lieu da san sang ({status['material_count']} dong).")
+        return redirect("index")
+
+    result = import_materials_from_excel(status["excel_path"])
+    if result["ok"]:
+        messages.success(
+            request,
+            "Khoi tao du lieu thanh cong: "
+            f"them {result['created']}, cap nhat {result['updated']}, bo qua {result['skipped']}.",
+        )
+    else:
+        messages.error(request, result["error"])
+
+    return redirect("index")
+
+
+@require_POST
+def save_api_key(request):
+    api_key = request.POST.get("mistral_api_key", "").strip()
+    try:
+        saved_api_key = persist_api_key(api_key)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Da luu API key {mask_api_key(saved_api_key)} vao database local.")
+
+    return redirect("index")
 
 
 def view_list(request):

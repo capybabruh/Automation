@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import MaterialAlias, RawMaterial
+from .services.api_key_store import get_api_key_status, get_saved_api_key
 from .services.db_connector import MaterialLookupService, keyword_overlap_score
 from .views import SESSION_OCR_DATA_KEY
 
@@ -140,3 +141,23 @@ class MaterialLookupServiceTests(TestCase):
         self.assertIsNotNone(match)
         self.assertEqual(match.ma_hc, "HC001")
         self.assertEqual(match.confidence, "alias")
+
+
+class ApiKeySettingsTests(TestCase):
+    def test_save_api_key_stores_masked_local_setting(self):
+        synthetic_api_key = "[SYNTHETIC]_mistral_api_key_123456"
+
+        response = self.client.post(
+            reverse("save_api_key"),
+            {"mistral_api_key": synthetic_api_key},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(get_saved_api_key(), synthetic_api_key)
+        self.assertEqual(
+            get_api_key_status(),
+            {
+                "has_api_key": True,
+                "masked_api_key": "[SYN...3456",
+            },
+        )

@@ -2,10 +2,9 @@ import re
 import json
 from typing import Optional
 from dataclasses import dataclass
-from mistralai.client import Mistral
 
 from CoA_extract.models import RawMaterial, MaterialAlias
-from CoA_extract.services.ocr import get_mistral_api_key
+from CoA_extract.services.ocr import create_mistral_client, get_mistral_api_key
 
 @dataclass
 class MaterialMatch:
@@ -126,13 +125,17 @@ If no good match, return {{"match": false}}"""
             api_key = get_mistral_api_key()
             if not api_key:
                 raise ValueError("MISTRAL_API_KEY is not set")
-            client = Mistral(api_key=api_key)
-            response = client.chat.complete(
-                model="mistral-large-latest",
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_object"},
-                temperature=0
-            )
+            client = create_mistral_client(api_key)
+            chat_payload = {
+                "model": "mistral-large-latest",
+                "messages": [{"role": "user", "content": prompt}],
+                "response_format": {"type": "json_object"},
+                "temperature": 0,
+            }
+            if hasattr(client.chat, "complete"):
+                response = client.chat.complete(**chat_payload)
+            else:
+                response = client.chat(**chat_payload)
             result = json.loads(response.choices[0].message.content)
             
             if result.get("match") and result.get("ma_hc") and result.get("confidence_score", 0) >= 0.6:

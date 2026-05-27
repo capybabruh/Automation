@@ -144,6 +144,24 @@
             color: #FCA5A5;
         }
 
+        .alert-error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #FCA5A5;
+        }
+
+        .alert-success {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            color: #86EFAC;
+        }
+
+        .alert-info {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            color: #93C5FD;
+        }
+
         .input-group { margin-bottom: 1rem; }
 
         .input-group label {
@@ -266,6 +284,14 @@
     </div>
 
     <div class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">
+                    <span>{{ message }}</span>
+                </div>
+            {% endfor %}
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </div>
@@ -273,11 +299,14 @@
     <!-- Loader overlay -->
     <div class="loader-overlay" id="loader">
         <div class="spinner"></div>
-        <p style="color: var(--text-muted);">Đang xử lý OCR... Vui lòng đợi</p>
+        <p id="loader-text" style="color: var(--text-muted);">Đang xử lý OCR... Vui lòng đợi</p>
     </div>
 
     <script>
-        function showLoader() {
+        function showLoader(message) {
+            if (message) {
+                document.getElementById('loader-text').textContent = message;
+            }
             document.getElementById('loader').classList.add('active');
         }
     </script>

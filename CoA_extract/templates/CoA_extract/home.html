@@ -17,6 +17,71 @@
     </div>
     {% endif %}
 
+    {% if startup_status %}
+    <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+            <div>
+                <strong>Khởi tạo ứng dụng</strong>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">
+                    Database: {% if startup_status.db_exists %}đã sẵn sàng{% else %}chưa có{% endif %} ·
+                    Nguyên liệu: {{ startup_status.material_count }} dòng
+                </div>
+                {% if startup_status.needs_material_import %}
+                <div style="color: #FCD34D; font-size: 0.9rem; margin-top: 0.35rem;">
+                    Chưa có dữ liệu nguyên liệu. Hãy khởi tạo từ file Excel đi kèm trước khi OCR để matching ổn định.
+                </div>
+                {% endif %}
+            </div>
+            {% if startup_status.needs_material_import %}
+            <form action="{% url 'initialize_materials' %}" method="POST" onsubmit="showLoader('Đang khởi tạo dữ liệu nguyên liệu...')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary" {% if not startup_status.excel_exists %}disabled{% endif %}>
+                    Khởi tạo từ Excel
+                </button>
+            </form>
+            {% else %}
+            <span class="badge" style="background: rgba(34, 197, 94, 0.12); color: #86EFAC;">Sẵn sàng</span>
+            {% endif %}
+        </div>
+        {% if startup_status.needs_material_import and not startup_status.excel_exists %}
+        <div class="alert alert-danger" style="margin: 1rem 0 0 0;">
+            <span>Không tìm thấy file Excel nguyên liệu đi kèm.</span>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+        <form action="{% url 'save_api_key' %}" method="POST" onsubmit="showLoader('Đang lưu API key...')">
+            {% csrf_token %}
+            <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 260px;">
+                    <strong>Mistral API key</strong>
+                    <div style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
+                        {% if api_key_status.has_api_key %}
+                            Đã lưu trong database local: {{ api_key_status.masked_api_key }}
+                        {% else %}
+                            Chưa có API key trong database local.
+                        {% endif %}
+                    </div>
+                    <input
+                        type="password"
+                        name="mistral_api_key"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="Nhập Mistral API key"
+                        required
+                        style="width: 100%; padding: 0.8rem 0.9rem; border-radius: 8px; border: 1px solid var(--border); background: #0F172A; color: var(--text-primary);"
+                    >
+                </div>
+                <button type="submit" class="btn btn-primary">Lưu API key</button>
+            </div>
+            <div style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.75rem;">
+                Key được dùng cho OCR và AI matching; giao diện chỉ hiển thị dạng rút gọn.
+            </div>
+        </form>
+    </div>
+
     {% if pending_rows %}
     <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">

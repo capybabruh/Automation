@@ -12,6 +12,8 @@ __pycache__/
 # Build/package artifacts
 build/
 dist/
+dist_release/
+MaterialOCR-windows.zip
 *.egg-info/
 *.manifest
 *.log
