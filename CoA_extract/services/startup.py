@@ -2,6 +2,7 @@ import os
 import sys
 
 from django.conf import settings
+from django.db.utils import OperationalError
 from openpyxl import load_workbook
 
 from CoA_extract.models import RawMaterial
@@ -25,7 +26,13 @@ def get_resource_path(filename):
 def get_startup_status():
     db_path = str(settings.DATABASES["default"]["NAME"])
     excel_path = get_resource_path(MASTER_EXCEL_NAME)
-    material_count = RawMaterial.objects.count()
+    db_error = ""
+
+    try:
+        material_count = RawMaterial.objects.count()
+    except OperationalError as exc:
+        material_count = 0
+        db_error = str(exc)
 
     return {
         "is_frozen": bool(getattr(sys, "frozen", False)),
@@ -35,6 +42,7 @@ def get_startup_status():
         "excel_exists": os.path.exists(excel_path),
         "material_count": material_count,
         "needs_material_import": material_count == 0,
+        "db_error": db_error,
     }
 
 

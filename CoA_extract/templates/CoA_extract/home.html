@@ -43,6 +43,11 @@
             <span class="badge" style="background: rgba(34, 197, 94, 0.12); color: #86EFAC;">Sẵn sàng</span>
             {% endif %}
         </div>
+        {% if startup_status.db_error %}
+        <div class="alert alert-danger" style="margin: 1rem 0 0 0;">
+            <span>Database runtime chưa hợp lệ. Hãy đóng ứng dụng và mở lại để hệ thống tự tạo lại database sạch.</span>
+        </div>
+        {% endif %}
         {% if startup_status.needs_material_import and not startup_status.excel_exists %}
         <div class="alert alert-danger" style="margin: 1rem 0 0 0;">
             <span>Không tìm thấy file Excel nguyên liệu đi kèm.</span>
