@@ -13,6 +13,7 @@ console, because the packaged executable runs without a cmd window.
 
 import logging
 import os
+import sqlite3
 import sys
 import threading
 import time
@@ -20,6 +21,7 @@ import webbrowser
 
 
 LOG_STREAM = None
+EXPECTED_DB_TABLES = ("CoA_extract_rawmaterial", "django_session", "django_migrations")
 
 
 def get_base_dir():
@@ -65,13 +67,36 @@ def setup_environment():
     os.environ["APP_BASE_DIR"] = base_dir
 
 
-def ensure_runtime_database():
-    """Create a fresh runtime DB from an embedded clean template."""
-    db_path = os.path.join(get_base_dir(), "db.sqlite3")
-    if os.path.exists(db_path):
-        logging.info("Database is ready: %s", db_path)
-        return
+def runtime_database_is_valid(db_path):
+    if not os.path.exists(db_path) or os.path.getsize(db_path) == 0:
+        return False
 
+    try:
+        with sqlite3.connect(db_path) as connection:
+            rows = connection.execute(
+                "select name from sqlite_master where type = 'table'"
+            ).fetchall()
+    except sqlite3.DatabaseError as exc:
+        logging.warning("Runtime database cannot be opened: %s", exc)
+        return False
+
+    table_names = {row[0] for row in rows}
+    missing_tables = [table for table in EXPECTED_DB_TABLES if table not in table_names]
+    if missing_tables:
+        logging.warning("Runtime database is missing tables: %s", ", ".join(missing_tables))
+        return False
+
+    return True
+
+
+def backup_invalid_database(db_path):
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    backup_path = f"{db_path}.invalid_{timestamp}"
+    os.replace(db_path, backup_path)
+    logging.warning("Backed up invalid runtime database to: %s", backup_path)
+
+
+def write_embedded_database_template(db_path):
     try:
         from CoA_extract.services.db_template_blob import get_db_template_bytes
     except Exception as exc:
@@ -81,7 +106,21 @@ def ensure_runtime_database():
     with open(db_path, "wb") as db_file:
         db_file.write(get_db_template_bytes())
 
-    logging.info("Created local database from bundled template: %s", db_path)
+    logging.info("Created local database from embedded template: %s", db_path)
+
+
+def ensure_runtime_database():
+    """Create or repair the runtime DB from an embedded clean template."""
+    db_path = os.path.join(get_base_dir(), "db.sqlite3")
+
+    if runtime_database_is_valid(db_path):
+        logging.info("Database is ready: %s", db_path)
+        return
+
+    if os.path.exists(db_path):
+        backup_invalid_database(db_path)
+
+    write_embedded_database_template(db_path)
 
 
 def open_browser_delayed(url, delay=1.5):

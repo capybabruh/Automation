@@ -1,27 +1,46 @@
 param(
-    [string]$OutputZip = "MaterialOCR-windows.zip"
+    [string]$OutputZip = "MaterialOCR-windows.zip",
+    [string]$DistRoot = "dist_release"
 )
 
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$DistRoot = Join-Path $RepoRoot "dist_release"
-$AppDir = Join-Path $DistRoot "MaterialOCR"
 $ZipPath = Join-Path $RepoRoot $OutputZip
 
-function Assert-InRepo {
+if (-not [System.IO.Path]::IsPathRooted($DistRoot)) {
+    $DistRoot = Join-Path $RepoRoot $DistRoot
+}
+
+function Assert-SafePath {
     param([string]$Path)
     $resolved = [System.IO.Path]::GetFullPath($Path)
-    if (-not $resolved.StartsWith($RepoRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "Refusing to touch path outside repo: $resolved"
+    $tmpRoot = [System.IO.Path]::GetFullPath("C:\tmp")
+    $insideRepo = $resolved.StartsWith($RepoRoot, [System.StringComparison]::OrdinalIgnoreCase)
+    $insideTmp = $resolved.StartsWith($tmpRoot, [System.StringComparison]::OrdinalIgnoreCase)
+    if (-not ($insideRepo -or $insideTmp)) {
+        throw "Refusing to touch path outside safe roots: $resolved"
     }
 }
 
-Assert-InRepo $DistRoot
-Assert-InRepo $ZipPath
+function Reset-DistRoot {
+    param([string]$Path)
+    Assert-SafePath $Path
+    if (Test-Path $Path) {
+        Remove-Item -LiteralPath $Path -Recurse -Force
+    }
+}
 
-if (Test-Path $DistRoot) {
-    Remove-Item -LiteralPath $DistRoot -Recurse -Force
+Assert-SafePath $DistRoot
+Assert-SafePath $ZipPath
+
+try {
+    Reset-DistRoot $DistRoot
+}
+catch {
+    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $DistRoot = "C:\tmp\MaterialOCR-dist-release_$timestamp"
+    Reset-DistRoot $DistRoot
 }
 
 Push-Location $RepoRoot
@@ -32,6 +51,8 @@ finally {
     Pop-Location
 }
 
+$AppDir = Join-Path $DistRoot "MaterialOCR"
+
 $releaseOnlyPaths = @(
     (Join-Path $AppDir "db.sqlite3"),
     (Join-Path $AppDir ".env"),
@@ -41,7 +62,7 @@ $releaseOnlyPaths = @(
 )
 
 foreach ($path in $releaseOnlyPaths) {
-    Assert-InRepo $path
+    Assert-SafePath $path
     if (Test-Path $path) {
         Remove-Item -LiteralPath $path -Recurse -Force
     }
@@ -64,3 +85,4 @@ if (Test-Path $ZipPath) {
 
 Compress-Archive -Path (Join-Path $AppDir "*") -DestinationPath $ZipPath -Force
 Write-Host "Release package created: $ZipPath"
+Write-Host "Release staging folder: $AppDir"
